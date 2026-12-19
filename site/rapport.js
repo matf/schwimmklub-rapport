@@ -7,15 +7,14 @@
   const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
   const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
-  const ORT_LINE = '[Tag, Datum] – [Ort] – ';
   // kind: 'ort' = Ort + Menge, 'text' = Beschreibung + Stunden, 'spesen' = Art + km oder CHF
   const CATS = [
-    { id: 'kids', title: 'Training Kids / Juniors / J+S', short: 'Kids / Juniors / J+S', kind: 'ort', unit: 'h', step: 0.25, numId: 1, tplLine: ORT_LINE + '[Anzahl Stunden]' },
-    { id: 'liz', title: 'Training Lizenzierte', short: 'Lizenzierte', kind: 'ort', unit: 'h', step: 0.25, numId: 2, tplLine: ORT_LINE + '[Anzahl Stunden]' },
-    { id: 'wett', title: 'Wettkampfbetreuung', short: 'Wettkampf', kind: 'ort', unit: 'Tage', step: 1, numId: 3, tplLine: ORT_LINE + '[1 Tag / Anzahl Tage]' },
-    { id: 'schule', title: 'Schwimmschule', short: 'Schwimmschule', kind: 'ort', unit: 'KE', step: 1, numId: 4, tplLine: ORT_LINE + '[Anzahl Kurseinheiten]' },
-    { id: 'sonst', title: 'Sonstige Tätigkeiten', short: 'Sonstiges', kind: 'text', unit: 'h', step: 0.25, numId: 5, tplLine: null },
-    { id: 'spesen', title: 'Spesen', short: 'Spesen', kind: 'spesen', unit: null, step: 1, numId: 6, tplLine: '[Tag, Datum] – [Art] – [Angabe, z. B. XX km, Strecke]' },
+    { id: 'kids', title: 'Training Kids / Juniors / J+S', short: 'Kids / Juniors / J+S', kind: 'ort', unit: 'h', step: 0.25, numId: 1 },
+    { id: 'liz', title: 'Training Lizenzierte', short: 'Lizenzierte', kind: 'ort', unit: 'h', step: 0.25, numId: 2 },
+    { id: 'wett', title: 'Wettkampfbetreuung', short: 'Wettkampf', kind: 'ort', unit: 'Tage', step: 1, numId: 3 },
+    { id: 'schule', title: 'Schwimmschule', short: 'Schwimmschule', kind: 'ort', unit: 'KE', step: 1, numId: 4 },
+    { id: 'sonst', title: 'Sonstige Tätigkeiten', short: 'Sonstiges', kind: 'text', unit: 'h', step: 0.25, numId: 5 },
+    { id: 'spesen', title: 'Spesen', short: 'Spesen', kind: 'spesen', unit: null, step: 1, numId: 6 },
   ];
   const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]));
 
@@ -78,15 +77,12 @@
     return t;
   }
 
-  /** Aufbau des Dokuments als Liste: {type:'heading'|'item', text, numId?, template?} */
-  function outline(entries, ym, keepTemplate) {
+  /** Aufbau des Dokuments als Liste: {type:'heading'|'item', text, numId?} */
+  function outline(entries, ym) {
     const month = entriesOfMonth(entries, ym);
-    const out = [];
-    if (keepTemplate) out.push({ type: 'heading', text: 'Beilage 1: Struktur für Lohn- und Spesenmeldung' });
-    out.push({ type: 'heading', text: 'Lohn- und Spesenrapport ' + monthTitle(ym) });
+    const out = [{ type: 'heading', text: 'Lohn- und Spesenrapport ' + monthTitle(ym) }];
     for (const c of CATS) {
       out.push({ type: 'heading', text: c.title });
-      if (keepTemplate && c.tplLine) out.push({ type: 'item', text: c.tplLine, numId: c.numId, template: true });
       for (const e of entriesOfCat(month, c.id)) out.push({ type: 'item', text: line(e), numId: c.numId });
     }
     return out;
@@ -105,8 +101,8 @@
       '<w:r><w:rPr>' + bold + FONT + '</w:rPr><w:t xml:space="preserve">' + xmlEscape(p.text) + '</w:t></w:r></w:p>'
     );
   }
-  function documentXml(tpl, entries, ym, keepTemplate) {
-    return tpl.docOpen + outline(entries, ym, keepTemplate).map(paragraphXml).join('') + tpl.docClose;
+  function documentXml(tpl, entries, ym) {
+    return tpl.docOpen + outline(entries, ym).map(paragraphXml).join('') + tpl.docClose;
   }
   function coreXml(name, now) {
     const stamp = now.toISOString().replace(/\.\d+Z$/, 'Z');
@@ -203,7 +199,7 @@
     const enc = new TextEncoder();
     const parts = {};
     for (const path of tpl.order) parts[path] = tpl.files[path];
-    parts['word/document.xml'] = documentXml(tpl, opts.entries, opts.ym, opts.keepTemplate);
+    parts['word/document.xml'] = documentXml(tpl, opts.entries, opts.ym);
     parts['docProps/core.xml'] = coreXml(opts.name, opts.now || new Date());
     const order = ['[Content_Types].xml', '_rels/.rels', 'word/document.xml']
       .concat(tpl.order.filter((p) => p !== '[Content_Types].xml' && p !== '_rels/.rels'))

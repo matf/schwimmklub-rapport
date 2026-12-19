@@ -10,7 +10,6 @@
   const state = {
     name: '',
     ort: 'Interlaken', // Standard, im Feld oben änderbar
-    keepTemplate: true,
     entries: [], // {id, date:'YYYY-MM-DD', cat, text, amount, unit?}
     ym: todayIso.slice(0, 7),
     sel: todayIso,
@@ -27,7 +26,6 @@
       const saved = JSON.parse(raw);
       if (typeof saved.name === 'string') state.name = saved.name;
       if (typeof saved.ort === 'string') state.ort = saved.ort;
-      if (typeof saved.keepTemplate === 'boolean') state.keepTemplate = saved.keepTemplate;
       // zuletzt bearbeiteter Monat und Tag: dort geht es beim nächsten Öffnen weiter
       if (/^\d{4}-\d{2}$/.test(saved.ym) && /^\d{4}-\d{2}-\d{2}$/.test(saved.sel) && saved.sel.slice(0, 7) === saved.ym) {
         state.ym = saved.ym;
@@ -42,7 +40,7 @@
   }
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ name: state.name, ort: state.ort, keepTemplate: state.keepTemplate, ym: state.ym, sel: state.sel, entries: state.entries }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ name: state.name, ort: state.ort, ym: state.ym, sel: state.sel, entries: state.entries }));
       storageOk = true;
     } catch (err) {
       storageOk = false;
@@ -209,11 +207,11 @@
     const doc = $('doc');
     doc.textContent = '';
     let ul = null;
-    for (const p of R.outline(state.entries, state.ym, state.keepTemplate)) {
+    for (const p of R.outline(state.entries, state.ym)) {
       if (p.type === 'heading') { doc.append(el('p', { text: p.text })); ul = null; }
       else {
         if (!ul) { ul = el('ul'); doc.append(ul); }
-        ul.append(el('li', { class: p.template ? 'tpl' : '', text: p.text }));
+        ul.append(el('li', { text: p.text }));
       }
     }
   }
@@ -278,7 +276,7 @@
       setStatus('Die Word-Vorlage konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es nochmals.', true);
       return;
     }
-    const bytes = R.buildDocx(tpl, { entries: state.entries, ym: state.ym, keepTemplate: state.keepTemplate, name });
+    const bytes = R.buildDocx(tpl, { entries: state.entries, ym: state.ym, name });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     const url = URL.createObjectURL(blob);
     const a = el('a', { href: url, download: R.fileName(state.ym, name) });
@@ -293,7 +291,6 @@
   load();
   $('name').value = state.name;
   $('ort').value = state.ort;
-  $('keepTemplate').checked = state.keepTemplate;
 
   $('legend').append(...R.CATS.map((c) => el('span', null, [el('span', { class: 'dot', style: catColor(c.id) }), c.short])));
   $('adds').append(...R.CATS.map((c) => {
@@ -308,7 +305,6 @@
     save();
   });
   $('ort').addEventListener('input', () => { state.ort = $('ort').value; save(); });
-  $('keepTemplate').addEventListener('change', () => { state.keepTemplate = $('keepTemplate').checked; save(); renderPreview(); });
   $('prev').addEventListener('click', () => shiftMonth(-1));
   $('next').addEventListener('click', () => shiftMonth(1));
   $('today').addEventListener('click', () => gotoMonth(todayIso.slice(0, 7), todayIso));
