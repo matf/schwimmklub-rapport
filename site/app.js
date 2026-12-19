@@ -299,12 +299,17 @@
     return b;
   }));
 
-  $('name').addEventListener('input', () => {
+  // 'change' zusätzlich zu 'input': manche Browser melden automatisch ausgefüllte Felder nur so
+  const onName = () => {
     state.name = $('name').value;
     if (state.name.trim()) { $('name').classList.remove('invalid'); setStatus('', false); }
     save();
-  });
-  $('ort').addEventListener('input', () => { state.ort = $('ort').value; save(); });
+  };
+  const onOrt = () => { state.ort = $('ort').value; save(); };
+  for (const type of ['input', 'change']) {
+    $('name').addEventListener(type, onName);
+    $('ort').addEventListener(type, onOrt);
+  }
   $('prev').addEventListener('click', () => shiftMonth(-1));
   $('next').addEventListener('click', () => shiftMonth(1));
   $('today').addEventListener('click', () => gotoMonth(todayIso.slice(0, 7), todayIso));
