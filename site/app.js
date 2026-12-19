@@ -28,6 +28,11 @@
       if (typeof saved.name === 'string') state.name = saved.name;
       if (typeof saved.ort === 'string') state.ort = saved.ort;
       if (typeof saved.keepTemplate === 'boolean') state.keepTemplate = saved.keepTemplate;
+      // zuletzt bearbeiteter Monat und Tag: dort geht es beim nächsten Öffnen weiter
+      if (/^\d{4}-\d{2}$/.test(saved.ym) && /^\d{4}-\d{2}-\d{2}$/.test(saved.sel) && saved.sel.slice(0, 7) === saved.ym) {
+        state.ym = saved.ym;
+        state.sel = saved.sel;
+      }
       if (Array.isArray(saved.entries)) {
         state.entries = saved.entries.filter((e) => e && R.CAT[e.cat] && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
       }
@@ -37,7 +42,7 @@
   }
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ name: state.name, ort: state.ort, keepTemplate: state.keepTemplate, entries: state.entries }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ name: state.name, ort: state.ort, keepTemplate: state.keepTemplate, ym: state.ym, sel: state.sel, entries: state.entries }));
       storageOk = true;
     } catch (err) {
       storageOk = false;
@@ -231,6 +236,7 @@
   function gotoMonth(ym, sel) {
     state.ym = ym;
     state.sel = sel || (todayIso.slice(0, 7) === ym ? todayIso : ym + '-01');
+    save();
     renderAll();
   }
   function shiftMonth(delta) {
@@ -310,6 +316,7 @@
     const btn = ev.target.closest('.day');
     if (!btn) return;
     state.sel = btn.getAttribute('data-date');
+    save();
     renderCalendar();
     renderDay();
   });
