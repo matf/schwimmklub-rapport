@@ -193,32 +193,34 @@
 
   // ---------- Total + Vorschau ----------
   function renderTotals() {
-    const t = R.totals(monthEntries());
     const dl = $('totals');
     dl.textContent = '';
-    const rowOf = (label, catId, value, unit, extraClass) => {
-      const dt = el('dt', extraClass ? { class: extraClass } : null, [catId ? el('span', { class: 'dot', style: catColor(catId) }) : '', el('span', { text: label })]);
-      const dd = el('dd', { class: (value ? '' : 'zero') + (extraClass ? ' ' + extraClass : '') }, value ? [document.createTextNode(value), el('small', { text: unit })] : ['–']);
+    for (const r of R.settlement(monthEntries(), state.name).rows) {
+      const label = el('span', { class: 'lbl' }, [el('span', { text: r.label })]);
+      if (r.detail) label.append(el('small', { text: r.detail + (r.amount === null ? ' · kein Ansatz hinterlegt' : '') }));
+      const dt = el('dt', { class: 'k-' + r.kind }, [r.cat ? el('span', { class: 'dot', style: catColor(r.cat) }) : '', label]);
+      const dd = el('dd', { class: 'k-' + r.kind + (r.amount ? '' : ' zero'), text: r.amount === null ? '–' : R.money(r.amount) });
       dl.append(dt, dd);
-    };
-    rowOf('Training Kids / Juniors / J+S', 'kids', t.kids && R.num(t.kids), 'h');
-    rowOf('Training Lizenzierte', 'liz', t.liz && R.num(t.liz), 'h');
-    rowOf('Wettkampfbetreuung', 'wett', t.wett && R.num(t.wett), t.wett === 1 ? 'Tag' : 'Tage');
-    rowOf('Schwimmschule', 'schule', t.schule && R.num(t.schule), 'KE');
-    rowOf('Sonstige Tätigkeiten', 'sonst', t.sonst && R.num(t.sonst), 'h');
-    rowOf('Spesen Fahrten', 'spesen', t.km && R.num(t.km), 'km');
-    rowOf('Spesen Auslagen', 'spesen', t.chf && t.chf.toFixed(2), 'CHF');
-    const hours = Math.round((t.kids + t.liz + t.sonst) * 100) / 100;
-    rowOf('Stunden gesamt', null, hours && R.num(hours), 'h', 'sum');
+    }
   }
 
   function renderPreview() {
     const doc = $('doc');
     doc.textContent = '';
     let ul = null;
-    for (const p of R.outline(state.entries, state.ym)) {
+    for (const p of R.outline(state.entries, state.ym, state.name)) {
       if (p.type === 'heading') { doc.append(el('p', { text: p.text })); ul = null; }
-      else {
+      else if (p.type === 'table') {
+        const table = el('table');
+        for (const r of p.rows) {
+          table.append(el('tr', { class: 'k-' + r.kind }, [
+            el('td', { text: r.label }), el('td', { text: r.detail }),
+            el('td', { class: 'num', text: r.amount === null ? '–' : R.money(r.amount) }),
+          ]));
+        }
+        doc.append(table);
+        ul = null;
+      } else {
         if (!ul) { ul = el('ul'); doc.append(ul); }
         ul.append(el('li', { text: p.text }));
       }
@@ -317,6 +319,8 @@
     state.name = $('name').value;
     if (state.name.trim()) { $('name').classList.remove('invalid'); setStatus('', false); }
     save();
+    renderTotals(); // die Ansätze hängen vom Namen ab
+    renderPreview();
   };
   const onOrt = () => { state.ort = $('ort').value; save(); };
   for (const type of ['input', 'change']) {

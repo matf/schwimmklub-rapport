@@ -67,7 +67,25 @@
   }
 
   // Pro Wettkampftag wird automatisch eine Verpflegungspauschale als Spesen geführt.
-  const MEAL = { text: 'Verpflegung Wettkampf', perDay: 20 };
+  // Ansätze in CHF
+  const RATES = { training: 40, schule: 60, wett: 70, meal: 20, km: 0.5 };
+  // Reduzierter Ansatz (15 pro Stunde und pro KE), wenn der Name einen bestimmten Vornamen enthält.
+  // Der Vorname steht nicht im Klartext hier: verglichen wird der FNV-1a-Hash jedes 5-Zeichen-Ausschnitts
+  // des kleingeschriebenen Namens.
+  const REDUCED = { hash: 0x74009f41, length: 5, rates: { training: 15, schule: 15 } };
+  function fnv1a(text) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h;
+  }
+  function ratesFor(name) {
+    const n = String(name || '').toLowerCase();
+    for (let i = 0; i + REDUCED.length <= n.length; i++) {
+      if (fnv1a(n.substr(i, REDUCED.length)) === REDUCED.hash) return Object.assign({}, RATES, REDUCED.rates);
+    }
+    return RATES;
+  }
+  const MEAL = { text: 'Verpflegung Wettkampf', perDay: RATES.meal };
 
   /** Gleicht die automatischen Verpflegungs-Einträge mit den Wettkampf-Einträgen ab (ändert `entries`).
       Jeder Wettkampf-Eintrag bekommt genau einen Spesen-Eintrag mit autoFor = seine id.
@@ -108,8 +126,43 @@
     return t;
   }
 
-  /** Aufbau des Dokuments als Liste: {type:'heading'|'item', text, numId?} */
-  function outline(entries, ym) {
+  function money(n) {
+    const [int, dec] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.');
+    return int.replace(/\B(?=(\d{3})+(?!\d))/g, "'") + '.' + dec;
+  }
+  const round2 = (n) => Math.round(n * 100) / 100;
+
+  /** Abrechnung eines Monats in CHF.
+      rows: {kind:'row'|'sub'|'total', cat?, label, detail, amount} – amount null = kein Ansatz hinterlegt. */
+  function settlement(entries, name) {
+    const RATES = ratesFor(name);
+    const t = totals(entries);
+    const meal = round2(entries.filter((e) => e.autoFor).reduce((n, e) => n + (Number(e.amount) || 0), 0));
+    const other = round2(t.chf - meal);
+    const rows = [];
+    const row = (cat, label, qty, detail, amount) => { if (qty > 0) rows.push({ kind: 'row', cat, label, detail, amount: amount === null ? null : round2(amount) }); };
+    const sum = (from) => round2(rows.slice(from).reduce((n, r) => n + (r.amount || 0), 0));
+
+    row('kids', CAT.kids.title, t.kids, num(t.kids) + ' h × ' + money(RATES.training), t.kids * RATES.training);
+    row('liz', CAT.liz.title, t.liz, num(t.liz) + ' h × ' + money(RATES.training), t.liz * RATES.training);
+    row('wett', CAT.wett.title, t.wett, num(t.wett) + (t.wett === 1 ? ' Tag × ' : ' Tage × ') + money(RATES.wett), t.wett * RATES.wett);
+    row('schule', CAT.schule.title, t.schule, num(t.schule) + ' KE × ' + money(RATES.schule), t.schule * RATES.schule);
+    row('sonst', CAT.sonst.title, t.sonst, num(t.sonst) + ' h', null);
+    const lohn = sum(0);
+    rows.push({ kind: 'sub', label: 'Total Lohn', detail: '', amount: lohn });
+
+    const start = rows.length;
+    row('spesen', 'Fahrspesen', t.km, num(t.km) + ' km × ' + money(RATES.km), t.km * RATES.km);
+    row('spesen', MEAL.text, meal, num(meal / RATES.meal) + ' × ' + money(RATES.meal), meal);
+    row('spesen', 'Übrige Auslagen', other, '', other);
+    const spesen = sum(start);
+    rows.push({ kind: 'sub', label: 'Total Spesen', detail: '', amount: spesen });
+    rows.push({ kind: 'total', label: 'Total (ohne Abzüge)', detail: '', amount: round2(lohn + spesen) });
+    return { rows, lohn, spesen, total: round2(lohn + spesen) };
+  }
+
+  /** Aufbau des Dokuments als Liste: {type:'heading'|'item', text, numId?} und am Schluss {type:'table', rows}. */
+  function outline(entries, ym, name) {
     const month = entriesOfMonth(entries, ym);
     const out = [{ type: 'heading', text: 'Lohn- und Spesenrapport ' + monthTitle(ym) }];
     for (const c of CATS) {
@@ -119,6 +172,8 @@
         out.push({ type: 'item', text: line(e), numId: c.numId });
       }
     }
+    out.push({ type: 'heading', text: 'Abrechnung in CHF', pageBreak: true }); // im Word-Dokument auf neuer Seite
+    out.push({ type: 'table', rows: settlement(month, name).rows });
     return out;
   }
 
@@ -131,12 +186,36 @@
     const numPr = p.type === 'item' ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="' + p.numId + '"/></w:numPr>' : '';
     const bold = p.type === 'heading' ? '<w:rStyle w:val="Fett"/>' : '';
     return (
-      '<w:p><w:pPr><w:pStyle w:val="StandardWeb"/>' + numPr + '<w:rPr>' + FONT + '</w:rPr></w:pPr>' +
+      '<w:p><w:pPr><w:pStyle w:val="StandardWeb"/>' + (p.pageBreak ? '<w:pageBreakBefore/>' : '') + numPr + '<w:rPr>' + FONT + '</w:rPr></w:pPr>' +
       '<w:r><w:rPr>' + bold + FONT + '</w:rPr><w:t xml:space="preserve">' + xmlEscape(p.text) + '</w:t></w:r></w:p>'
     );
   }
-  function documentXml(tpl, entries, ym) {
-    return tpl.docOpen + outline(entries, ym).map(paragraphXml).join('') + tpl.docClose;
+  // Abrechnungstabelle: Position | Menge × Ansatz | CHF (rechtsbündig), ohne Rahmen; Linie über den Totalzeilen
+  const COLS = [4300, 2900, 1872];
+  function cellXml(width, text, opts) {
+    const border = opts.line ? '<w:tcBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="auto"/></w:tcBorders>' : '';
+    return (
+      '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/>' + border + '</w:tcPr>' +
+      '<w:p><w:pPr><w:pStyle w:val="StandardWeb"/><w:spacing w:before="40" w:beforeAutospacing="0" w:after="40" w:afterAutospacing="0"/>' +
+      (opts.right ? '<w:jc w:val="right"/>' : '') + '<w:rPr>' + FONT + '</w:rPr></w:pPr>' +
+      '<w:r><w:rPr>' + (opts.bold ? '<w:rStyle w:val="Fett"/>' : '') + FONT + '</w:rPr><w:t xml:space="preserve">' + xmlEscape(text) + '</w:t></w:r></w:p></w:tc>'
+    );
+  }
+  function tableXml(rows) {
+    const body = rows.map((r) => {
+      const o = { bold: r.kind !== 'row', line: r.kind !== 'row' };
+      return '<w:tr>' + cellXml(COLS[0], r.label, o) + cellXml(COLS[1], r.detail, o) +
+        cellXml(COLS[2], r.amount === null ? '–' : money(r.amount), Object.assign({ right: true }, o)) + '</w:tr>';
+    }).join('');
+    return (
+      '<w:tbl><w:tblPr><w:tblW w:w="' + COLS.reduce((a, b) => a + b, 0) + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' +
+      '<w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr>' +
+      '<w:tblGrid>' + COLS.map((w) => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>' + body + '</w:tbl>' +
+      '<w:p><w:pPr><w:pStyle w:val="StandardWeb"/></w:pPr></w:p>' // Word verlangt einen Absatz nach der Tabelle
+    );
+  }
+  function documentXml(tpl, entries, ym, name) {
+    return tpl.docOpen + outline(entries, ym, name).map((p) => (p.type === 'table' ? tableXml(p.rows) : paragraphXml(p))).join('') + tpl.docClose;
   }
   function coreXml(name, now) {
     const stamp = now.toISOString().replace(/\.\d+Z$/, 'Z');
@@ -233,7 +312,7 @@
     const enc = new TextEncoder();
     const parts = {};
     for (const path of tpl.order) parts[path] = tpl.files[path];
-    parts['word/document.xml'] = documentXml(tpl, opts.entries, opts.ym);
+    parts['word/document.xml'] = documentXml(tpl, opts.entries, opts.ym, opts.name);
     parts['docProps/core.xml'] = coreXml(opts.name, opts.now || new Date());
     const order = ['[Content_Types].xml', '_rels/.rels', 'word/document.xml']
       .concat(tpl.order.filter((p) => p !== '[Content_Types].xml' && p !== '_rels/.rels'))
@@ -249,7 +328,7 @@
   const api = {
     CATS, CAT, MONTHS, WEEKDAYS, WEEKDAYS_LONG,
     parseDate, isoDate, num, dayLabel, monthTitle, amountLabel, line,
-    entriesOfMonth, entriesOfCat, totals, MEAL, syncMeals, outline, documentXml, buildDocx, zip, fileName,
+    entriesOfMonth, entriesOfCat, totals, RATES, ratesFor, MEAL, syncMeals, money, settlement, outline, documentXml, buildDocx, zip, fileName,
   };
   root.Rapport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -139,13 +139,18 @@ input.invalid { border-color: var(--danger); }
 .add i { font-style: normal; color: var(--c); font-size: 1.1rem; line-height: 1; }
 .copyweek { margin-top: 10px; }
 
-/* Total */
-.totals { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 0; margin: 0; }
-.totals dt { display: flex; align-items: center; gap: 8px; font-weight: 500; min-width: 0; }
-.totals dd { margin: 0; padding-left: 12px; text-align: right; font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.totals dd small { font-weight: 600; font-size: .8rem; color: var(--muted); margin-left: 3px; }
+/* Abrechnung */
+.totals { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 0; margin: 0; }
+.totals dt { display: flex; align-items: baseline; gap: 8px; font-weight: 500; min-width: 0; }
+.totals dt .dot { flex: none; transform: translateY(-1px); }
+.totals .lbl { display: flex; flex-direction: column; min-width: 0; }
+.totals .lbl small { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.totals dd { margin: 0; padding-left: 12px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .totals dd.zero { color: var(--muted); font-weight: 500; }
-.totals .sum { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
+.totals .k-sub, .totals .k-total { border-top: 1px solid var(--line); padding-top: 9px; font-weight: 700; }
+.totals .k-total { border-top: 2px solid var(--ink); }
+.totals dd.k-total { font-size: 1.35rem; font-weight: 800; color: var(--ink); }
+.totals dt.k-total { font-size: 1.05rem; font-weight: 800; align-items: center; }
 
 /* Dokument */
 .primary { width: 100%; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 1.02rem; padding: 14px 16px; }
@@ -158,6 +163,10 @@ details.preview summary { font-weight: 700; font-size: .9rem; cursor: pointer; }
 .doc p { margin: 10px 0 4px; font-weight: 700; }
 .doc p:first-child { margin-top: 0; }
 .doc ul { margin: 0; padding-left: 20px; }
+.doc table { width: 100%; border-collapse: collapse; }
+.doc td { padding: 2px 8px 2px 0; vertical-align: top; }
+.doc td.num { text-align: right; padding-right: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.doc tr.k-sub td, .doc tr.k-total td { font-weight: 700; border-top: 1px solid #999; }
 
 .note { color: var(--muted); font-size: .82rem; margin: 20px 0 0; max-width: 65ch; }
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--surface); border-radius: 999px; padding: 10px 10px 10px 18px; display: flex; gap: 12px; align-items: center; font-size: .92rem; box-shadow: 0 6px 24px rgb(0 0 0 / .25); max-width: calc(100% - 32px); }
@@ -169,7 +178,7 @@ details.preview summary { font-weight: 700; font-size: .9rem; cursor: pointer; }
 
 <header class="top">
   <div class="wrap">
-    <h1>Lohn- und Spesenrapport<small>Pro Tag erfassen, Monatstotal sehen, Word-Dokument herunterladen</small></h1>
+    <h1>Lohn- und Spesenrapport<small>Pro Tag erfassen, Abrechnung in CHF sehen, Word-Dokument herunterladen</small></h1>
     <div class="fields">
       <div class="field">
         <label for="name">Name <b title="Pflichtfeld">*</b></label>
@@ -214,7 +223,7 @@ details.preview summary { font-weight: 700; font-size: .9rem; cursor: pointer; }
 
     <aside class="col side">
       <section class="card" aria-labelledby="totalLabel">
-        <h2 id="totalLabel">Total</h2>
+        <h2 id="totalLabel">Abrechnung in CHF</h2>
         <dl class="totals" id="totals"></dl>
       </section>
 
