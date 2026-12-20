@@ -4,6 +4,7 @@ Kleine Webseite, um Trainings, Schwimmschule, Wettkampfbetreuung, sonstige Täti
 
 - Alle Eingaben bleiben im Browser (localStorage). Es gibt keinen Server und es wird nichts hochgeladen.
 - Das Word-Dokument entsteht direkt im Browser, ohne externe Bibliotheken.
+- Pro Wettkampftag wird automatisch CHF 20.00 «Verpflegung Wettkampf» als Spesen eingetragen.
 - Die Seite enthält keine Personendaten; der Name wird vor dem Download eingegeben.
 
 ## Aufbau

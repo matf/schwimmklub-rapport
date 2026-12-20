@@ -121,6 +121,15 @@
   function rowFor(e) {
     const c = R.CAT[e.cat];
     const row = el('div', { class: 'row', style: catColor(c.id), 'data-id': e.id });
+    if (e.autoFor) {
+      // automatisch aus dem Wettkampf-Eintrag abgeleitet: nicht editierbar
+      row.append(
+        el('div', { class: 'cat' }, [el('span', { text: c.title }), el('span', { class: 'auto', text: 'automatisch pro Wettkampftag' })]),
+        el('span', { class: 'text static', text: e.text }),
+        el('span', { class: 'amt static', id: 'e-' + e.id + '-auto', text: R.amountLabel(e) })
+      );
+      return row;
+    }
     const del = el('button', { type: 'button', class: 'del', text: 'Entfernen', 'aria-label': c.short + ' entfernen' });
     del.addEventListener('click', () => removeEntry(e.id));
     row.append(el('div', { class: 'cat' }, [el('span', { text: c.title }), del]));
@@ -219,6 +228,9 @@
   /** Nach jeder Änderung: speichern, abgeleitete Ansichten neu zeichnen.
       structural = Zeilen kamen dazu oder fielen weg (dann auch die Tagesliste neu zeichnen). */
   function changed(structural) {
+    const meals = R.syncMeals(state.entries, newId);
+    if (meals.structural) structural = true;
+    else for (const e of meals.updated) { const node = $('e-' + e.id + '-auto'); if (node) node.textContent = R.amountLabel(e); }
     save();
     if (structural) renderDay();
     renderCalendar();
@@ -289,6 +301,7 @@
 
   // ---------- Start ----------
   load();
+  if (R.syncMeals(state.entries, newId).structural) save();
   $('name').value = state.name;
   $('ort').value = state.ort;
 

@@ -66,6 +66,37 @@
       .map(([e]) => e);
   }
 
+  // Pro Wettkampftag wird automatisch eine Verpflegungspauschale als Spesen geführt.
+  const MEAL = { text: 'Verpflegung Wettkampf', perDay: 20 };
+
+  /** Gleicht die automatischen Verpflegungs-Einträge mit den Wettkampf-Einträgen ab (ändert `entries`).
+      Jeder Wettkampf-Eintrag bekommt genau einen Spesen-Eintrag mit autoFor = seine id.
+      Liefert {structural: Zeilen kamen dazu/fielen weg, updated: [geänderte Einträge]}. */
+  function syncMeals(entries, newId) {
+    const wett = new Map(entries.filter((e) => e.cat === 'wett').map((e) => [e.id, e]));
+    const result = { structural: false, updated: [] };
+    const seen = new Set();
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const e = entries[i];
+      if (!e.autoFor) continue;
+      const w = wett.get(e.autoFor);
+      if (!w || seen.has(e.autoFor)) { entries.splice(i, 1); result.structural = true; continue; }
+      seen.add(e.autoFor);
+      const amount = Math.round((Number(w.amount) || 0) * MEAL.perDay * 100) / 100;
+      if (e.date !== w.date) { e.date = w.date; result.structural = true; }
+      if (e.amount !== amount) { e.amount = amount; result.updated.push(e); }
+    }
+    for (const w of wett.values()) {
+      if (seen.has(w.id)) continue;
+      entries.push({
+        id: newId(), date: w.date, cat: 'spesen', unit: 'chf', text: MEAL.text, autoFor: w.id,
+        amount: Math.round((Number(w.amount) || 0) * MEAL.perDay * 100) / 100,
+      });
+      result.structural = true;
+    }
+    return result;
+  }
+
   function totals(entries) {
     const t = { kids: 0, liz: 0, wett: 0, schule: 0, sonst: 0, km: 0, chf: 0 };
     for (const e of entries) {
@@ -83,7 +114,10 @@
     const out = [{ type: 'heading', text: 'Lohn- und Spesenrapport ' + monthTitle(ym) }];
     for (const c of CATS) {
       out.push({ type: 'heading', text: c.title });
-      for (const e of entriesOfCat(month, c.id)) out.push({ type: 'item', text: line(e), numId: c.numId });
+      for (const e of entriesOfCat(month, c.id)) {
+        if (e.autoFor && !(Number(e.amount) > 0)) continue; // Wettkampf mit 0 Tagen: keine Verpflegung
+        out.push({ type: 'item', text: line(e), numId: c.numId });
+      }
     }
     return out;
   }
@@ -215,7 +249,7 @@
   const api = {
     CATS, CAT, MONTHS, WEEKDAYS, WEEKDAYS_LONG,
     parseDate, isoDate, num, dayLabel, monthTitle, amountLabel, line,
-    entriesOfMonth, entriesOfCat, totals, outline, documentXml, buildDocx, zip, fileName,
+    entriesOfMonth, entriesOfCat, totals, MEAL, syncMeals, outline, documentXml, buildDocx, zip, fileName,
   };
   root.Rapport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
